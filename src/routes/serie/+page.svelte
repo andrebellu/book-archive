@@ -1,227 +1,187 @@
 <script>
-  export let data;
-  import { onMount } from "svelte";
-  import { series, filteredSeries } from "../../store";
-  import { invalidateAll } from "$app/navigation";
-  import SerieCard from "$lib/components/Serie/SerieCard.svelte";
-  import Menu from "$lib/components/Books/Menu/Menu.svelte";
-  import { slide, fade, fly, scale } from "svelte/transition";
+	import { page } from '$app/stores';
+	import { invalidateAll } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import SerieTile from '$lib/components/SerieTile.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+	import { SERIE_STATUS, matches } from '$lib/status.js';
+	import { setParams } from '$lib/urlState.js';
 
-  // Sync data with store
-  $: {
-    if (data.series) {
-      series.set(data.series);
-      filteredSeries.set(data.series);
-    }
-  }
+	export let data;
 
-  // Bulk action state
-  let selectionMode = false;
-  let selectedIds = new Set();
+	const p = $page.url.searchParams;
+	let q = p.get('q') ?? '';
+	let tipo = p.get('tipo') ?? '';
+	let stato = p.get('stato') ?? '';
+	let sort = p.get('ordine') ?? 'titolo';
 
-  // Tabs for Anime vs TV Series
-  let activeTab = "anime"; // 'anime' | 'tv'
+	let mounted = false;
+	// dopo l'idratazione: replaceState prima che il router sia pronto manda in errore SvelteKit
+	onMount(() => setTimeout(() => (mounted = true)));
+	$: if (mounted) setParams($page.url, { q, tipo, stato, ordine: sort === 'titolo' ? '' : sort });
 
-  function handleToggle(event) {
-    if (!selectionMode) return; // Only toggle if in selection mode
-    const id = event.detail.id;
-    if (selectedIds.has(id)) {
-      selectedIds.delete(id);
-    } else {
-      selectedIds.add(id);
-    }
-    selectedIds = selectedIds; // Trigger reactivity
-  }
+	$: byTipo = data.series.filter((s) => (tipo === 'anime' ? s.tipo === 1 : tipo === 'tv' ? s.tipo !== 1 : true));
+	$: counts = Object.fromEntries(
+		[...Object.keys(SERIE_STATUS), 'nessuno'].map((k) => [
+			k,
+			byTipo.filter((s) => (k === 'nessuno' ? !s.stato : s.stato === k)).length
+		])
+	);
+	$: visible = byTipo
+		.filter((s) => (stato === 'nessuno' ? !s.stato : stato ? s.stato === stato : true))
+		.filter((s) => matches(`${s.titolo} ${s.genere ?? ''}`, q))
+		.sort((a, b) =>
+			sort === 'recenti'
+				? b.id - a.id
+				: sort === 'voto'
+					? (b.voto_personale ?? 0) - (a.voto_personale ?? 0) || a.titolo.localeCompare(b.titolo)
+					: a.titolo.localeCompare(b.titolo, 'it')
+		);
 
-  function toggleSelectionMode() {
-    selectionMode = !selectionMode;
-    selectedIds = new Set();
-    if (!selectionMode) invalidateAll(); // Invalidate on exit if not in selection mode
-  }
+	// Selezione multipla
+	let selecting = false;
+	let selected = new Set();
+	let busy = false;
+	function toggle(e) {
+		selected.has(e.detail) ? selected.delete(e.detail) : selected.add(e.detail);
+		selected = selected;
+	}
+	function stopSelecting() {
+		selecting = false;
+		selected = new Set();
+	}
+	async function bulk(url, body) {
+		busy = true;
+		try {
+			const res = await fetch(url, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ ids: [...selected], ...body })
+			});
+			if (!res.ok) throw new Error();
+			await invalidateAll();
+			stopSelecting();
+		} catch {
+			alert('Operazione non riuscita');
+		} finally {
+			busy = false;
+		}
+	}
+	function bulkDelete() {
+		if (confirm(`Eliminare ${selected.size} elementi? Non si può annullare.`)) bulk('/api/serie/delete', {});
+	}
 
-  async function bulkUpdate(newStatus) {
-    if (selectedIds.size === 0) return;
-    try {
-      // NOTE: We'd need an endpoint for this, implementing client-side loop for now
-      // Ideally create /api/serie/bulk-edit
-      const updates = Array.from(selectedIds).map((id) =>
-        fetch("/api/serie/edit", {
-          method: "POST",
-          body: JSON.stringify({ id, stato: newStatus }),
-          headers: { "content-type": "application/json" },
-        }),
-      );
-      await Promise.all(updates);
-      toggleSelectionMode();
-      invalidateAll();
-    } catch (err) {
-      console.error("Bulk update failed", err);
-    }
-  }
-
-  async function bulkDelete() {
-    if (selectedIds.size === 0) return;
-    if (!confirm(`Sei sicuro di voler eliminare ${selectedIds.size} elementi?`))
-      return;
-
-    try {
-      const res = await fetch("/api/serie/delete", {
-        method: "POST",
-        body: JSON.stringify({ ids: Array.from(selectedIds) }),
-        headers: { "content-type": "application/json" },
-      });
-
-      if (res.ok) {
-        toggleSelectionMode();
-        invalidateAll();
-      }
-    } catch (err) {
-      console.error("Bulk delete failed", err);
-    }
-  }
-
-  // Filtering by Type logic (Anime vs TV)
-  $: animeSeries = $filteredSeries.filter((s) => s.tipo === 1);
-  $: tvSeries = $filteredSeries.filter((s) => s.tipo === 0 || s.tipo === null);
+	let searchEl;
+	function onKey(e) {
+		if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+			e.preventDefault();
+			searchEl?.focus();
+		}
+		if (e.key === 'Escape' && document.activeElement === searchEl) {
+			q = '';
+			searchEl.blur();
+		}
+	}
 </script>
 
-<div
-  class="min-h-screen bg-slate-900 text-gray-100 flex flex-col relative overflow-hidden"
->
-  <!-- Background Elements -->
-  <div
-    class="fixed top-0 left-0 w-full h-full bg-gradient-to-br from-purple-900/20 to-black pointer-events-none"
-  ></div>
+<svelte:head><title>Serie e anime · Archivio</title></svelte:head>
+<svelte:window on:keydown={onKey} />
 
-  <!-- Header & Controls -->
-  <div class="p-6 relative z-10 space-y-6" in:fly={{ y: -20, duration: 600 }}>
-    <Menu mode="series" />
+<div class="page">
+	<header class="mb-6 flex items-end justify-between gap-4">
+		<div>
+			<h1 class="page-title">Serie e anime</h1>
+			<p class="meta mt-2">{data.series.length} titoli</p>
+		</div>
+		<div class="flex gap-2">
+			<button class="btn {selecting ? 'btn-primary' : ''}" on:click={() => (selecting ? stopSelecting() : (selecting = true))}>
+				<Icon name="select" />
+				<span class="hidden sm:inline">{selecting ? 'Fine' : 'Seleziona'}</span>
+			</button>
+			<a href="/serie/add" class="btn btn-accent"><Icon name="plus" />Aggiungi</a>
+		</div>
+	</header>
 
-    <!-- Type Tabs -->
-    <div class="flex justify-center">
-      <div class="tabs tabs-boxed bg-slate-800 p-1">
-        <button
-          class="tab tab-lg {activeTab === 'anime'
-            ? 'tab-active !bg-green-500 !text-white'
-            : ''}"
-          on:click={() => (activeTab = "anime")}
-        >
-          Anime ⛩️
-        </button>
-        <button
-          class="tab tab-lg {activeTab === 'tv'
-            ? 'tab-active !bg-purple-500 !text-white'
-            : ''}"
-          on:click={() => (activeTab = "tv")}
-        >
-          Serie TV 📺
-        </button>
-      </div>
-    </div>
+	<div class="mb-6 flex flex-col gap-3">
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+			<label class="relative block sm:w-80">
+				<Icon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
+				<input
+					bind:this={searchEl}
+					bind:value={q}
+					type="search"
+					placeholder="Cerca titolo o genere"
+					class="input pl-9 pr-12"
+				/>
+				<kbd class="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-line px-1.5 font-mono text-[11px] text-fg-3 sm:block">⌘K</kbd>
+			</label>
+			<div class="flex flex-1 items-center gap-3">
+			<div class="seg">
+				<button aria-pressed={tipo === ''} on:click={() => (tipo = '')}>Tutti</button>
+				<button aria-pressed={tipo === 'anime'} on:click={() => (tipo = 'anime')}>Anime</button>
+				<button aria-pressed={tipo === 'tv'} on:click={() => (tipo = 'tv')}>Serie TV</button>
+			</div>
+			<select bind:value={sort} class="input ml-auto w-auto min-w-0 sm:w-48" aria-label="Ordina">
+				<option value="titolo">Titolo A–Z</option>
+				<option value="recenti">Aggiunti di recente</option>
+				<option value="voto">Voto</option>
+			</select>
+			</div>
+		</div>
+		<div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+			<button class="chip h-8 px-3 {stato === '' ? 'border-line-2 bg-ink-800 text-fg' : 'hover:text-fg'}" on:click={() => (stato = '')}>
+				Tutti <span class="meta">{byTipo.length}</span>
+			</button>
+			{#each Object.entries(SERIE_STATUS) as [key, s]}
+				<button
+					class="chip h-8 shrink-0 px-3 {stato === key ? 'border-line-2 bg-ink-800 text-fg' : 'hover:text-fg'}"
+					on:click={() => (stato = stato === key ? '' : key)}
+				>
+					<span class="dot {s.dot}"></span>{s.label} <span class="meta">{counts[key]}</span>
+				</button>
+			{/each}
+			{#if counts.nessuno}
+				<button
+					class="chip h-8 shrink-0 px-3 {stato === 'nessuno' ? 'border-line-2 bg-ink-800 text-fg' : 'hover:text-fg'}"
+					on:click={() => (stato = stato === 'nessuno' ? '' : 'nessuno')}
+				>
+					<span class="dot bg-ink-700"></span>Senza stato <span class="meta">{counts.nessuno}</span>
+				</button>
+			{/if}
+		</div>
+	</div>
 
-    <div class="flex justify-between items-center">
-      <button
-        class="btn btn-sm {selectionMode
-          ? 'btn-warning'
-          : 'btn-ghost text-white/50'}"
-        on:click={toggleSelectionMode}
-      >
-        <span class="material-symbols-outlined">checklist</span>
-        {selectionMode ? "Annulla Selezione" : "Seleziona Multipli"}
-      </button>
-    </div>
-  </div>
-
-  <!-- Content Grid -->
-  <div
-    class="flex-1 p-6 z-10 overflow-y-auto"
-    in:fade={{ duration: 600, delay: 200 }}
-  >
-    {#if activeTab === "anime"}
-      {#if animeSeries.length > 0}
-        <div
-          class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"
-        >
-          {#each animeSeries as s (s.id)}
-            <SerieCard
-              serie={s}
-              {selectionMode}
-              selected={selectedIds.has(s.id)}
-              on:toggle={handleToggle}
-            />
-          {/each}
-        </div>
-      {:else}
-        <div
-          class="text-center py-20 text-gray-500"
-          in:scale={{ duration: 400 }}
-        >
-          <span class="material-symbols-outlined text-6xl mb-4"
-            >sentiment_dissatisfied</span
-          >
-          <p>Nessun anime trovato</p>
-        </div>
-      {/if}
-    {:else if tvSeries.length > 0}
-      <div
-        class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"
-      >
-        {#each tvSeries as s (s.id)}
-          <SerieCard
-            serie={s}
-            {selectionMode}
-            selected={selectedIds.has(s.id)}
-            on:toggle={handleToggle}
-          />
-        {/each}
-      </div>
-    {:else}
-      <div class="text-center py-20 text-gray-500" in:scale={{ duration: 400 }}>
-        <span class="material-symbols-outlined text-6xl mb-4">tv_off</span>
-        <p>Nessuna serie TV trovata</p>
-      </div>
-    {/if}
-  </div>
-
-  <!-- Bulk Action Bar -->
-  {#if selectionMode && selectedIds.size > 0}
-    <div
-      class="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 w-full max-w-2xl px-4"
-      transition:slide={{ axis: "y", duration: 300 }}
-    >
-      <div
-        class="bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-2xl p-4 border border-white/10 flex items-center justify-between"
-      >
-        <div class="flex items-center gap-3">
-          <span
-            class="bg-green-500 text-white font-bold rounded-full w-8 h-8 flex items-center justify-center"
-          >
-            {selectedIds.size}
-          </span>
-          <span class="text-white font-medium">Selezionati</span>
-        </div>
-
-        <div class="flex gap-2">
-          <button
-            class="btn btn-sm btn-outline btn-success"
-            on:click={() => bulkUpdate("completa")}>Completa ✅</button
-          >
-          <button
-            class="btn btn-sm btn-outline btn-info"
-            on:click={() => bulkUpdate("in_corso")}>In Corso 🏃</button
-          >
-          <button
-            title="Marca come Da Iniziare"
-            class="btn btn-sm btn-outline"
-            on:click={() => bulkUpdate("da_iniziare")}>Da Iniziare 🕒</button
-          >
-          <button
-            title="Elimina Selezionati"
-            class="btn btn-sm btn-outline btn-error"
-            on:click={bulkDelete}>Elimina 🗑️</button
-          >
-        </div>
-      </div>
-    </div>
-  {/if}
+	{#if visible.length}
+		<div class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
+			{#each visible as s, i (s.id)}
+				<SerieTile
+					serie={s}
+					quick
+					eager={i < 12}
+					selectable={selecting}
+					selected={selected.has(s.id)}
+					on:toggle={toggle}
+				/>
+			{/each}
+		</div>
+	{:else}
+		<div class="panel flex flex-col items-center gap-3 px-6 py-16 text-center">
+			<p class="text-sm text-fg-2">Nessun titolo corrisponde ai filtri</p>
+			<button class="btn btn-sm" on:click={() => ((q = ''), (stato = ''), (tipo = ''))}>Azzera filtri</button>
+		</div>
+	{/if}
 </div>
+
+{#if selecting && selected.size}
+	<div class="fixed inset-x-0 bottom-16 z-40 px-4 lg:bottom-6 lg:pl-64">
+		<div class="panel mx-auto flex max-w-3xl flex-wrap items-center gap-2 p-2 pl-4 shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
+			<span class="mr-auto text-sm text-fg"><span class="tabular-nums">{selected.size}</span> selezionati</span>
+			{#each Object.entries(SERIE_STATUS) as [key, s]}
+				<button class="btn btn-sm btn-ghost" disabled={busy} on:click={() => bulk('/api/serie/bulk-edit', { updates: { stato: key } })}>
+					<span class="dot {s.dot}"></span>{s.label}
+				</button>
+			{/each}
+			<button class="btn btn-sm btn-danger" disabled={busy} on:click={bulkDelete}><Icon name="trash" size={14} />Elimina</button>
+		</div>
+	</div>
+{/if}

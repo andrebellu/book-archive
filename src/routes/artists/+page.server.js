@@ -1,6 +1,5 @@
-export async function load() {
+import { getAuthors } from '$lib/server/queries.js';
 
-    return {
-        authors: authors ?? [],
-    };
+export async function load() {
+	return { authors: await getAuthors() };
 }

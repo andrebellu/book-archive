@@ -1,55 +1,40 @@
 import { json } from '@sveltejs/kit';
-import { pool } from '$lib/server/db.js';
+import { pool, ready } from '$lib/server/db.js';
+import { invalidate } from '$lib/server/cache.js';
+import { nil } from '$lib/server/util.js';
 
-/** @type {import('./$types').RequestHandler} */
-export async function GET() {
-    const [rows] = await pool.query('SELECT * FROM serie_tv');
-    return json(rows);
-}
-
-/** @type {import('./$types').RequestHandler} */
 export async function POST({ request }) {
-    try {
-        let { titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato, id_tmdb } = await request.json();
+	await ready();
+	try {
+		const b = await request.json();
+		if (!b.titolo?.trim()) return json({ error: 'Manca il titolo' }, { status: 400 });
 
-        if (cover === 'NULL' || cover === '' || cover === undefined) cover = null;
-        if (genere === 'NULL' || genere === '' || genere === undefined) genere = null;
-        if (anno_inizio === 'NULL' || anno_inizio === '' || anno_inizio === undefined) anno_inizio = null;
-        if (anno_fine === 'NULL' || anno_fine === '' || anno_fine === undefined) anno_fine = null;
-        if (voto_personale === 'NULL' || voto_personale === '' || voto_personale === undefined) voto_personale = null;
-        if (tipo === 'NULL' || tipo === '' || tipo === undefined) tipo = 0;
-        if (stagioni === 'NULL' || stagioni === '' || stagioni === undefined) stagioni = 0;
-        if (stato === 'NULL' || stato === '' || stato === undefined) stato = null;
-        if (id_tmdb === 'NULL' || id_tmdb === '' || id_tmdb === undefined) id_tmdb = null;
-
-        if (!titolo) {
-            return json({ error: 'Missing titolo' }, { status: 400 });
-        }
-
-        console.log('[API] Inserimento serie:', { titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato, id_tmdb });
-
-        const [result] = await pool.query(
-            `INSERT INTO serie_tv (titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato]
-        );
-
-        return json({
-            id: result.insertId,
-            titolo,
-            cover,
-            genere,
-            anno_inizio,
-            anno_fine,
-            voto_personale,
-            tipo,
-            stagioni,
-            stato,
-            id_tmdb
-        }, { status: 201 });
-
-    } catch (err) {
-        console.error('[API] Errore inserimento serie:', err);
-        return json({ error: 'Errore interno', details: err.message, stack: err.stack }, { status: 500 });
-    }
+		const row = {
+			titolo: b.titolo.trim(),
+			cover: nil(b.cover),
+			genere: nil(b.genere),
+			anno_inizio: nil(b.anno_inizio),
+			anno_fine: nil(b.anno_fine),
+			voto_personale: nil(b.voto_personale) || null,
+			tipo: Number(b.tipo) === 1 ? 1 : 0,
+			stagioni: Number(b.stagioni) || 0,
+			totale_stagioni: Number(b.stagioni) || 1,
+			stagione_corrente: Number(b.stagione_corrente) || 1,
+			episodio_corrente: Number(b.episodio_corrente) || 0,
+			episodi_totali: Number(b.episodi_totali) || 0,
+			stato: nil(b.stato),
+			id_tmdb: nil(b.id_tmdb),
+			id_anilist: nil(b.id_anilist)
+		};
+		const cols = Object.keys(row);
+		const [result] = await pool.query(
+			`INSERT INTO serie_tv (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+			Object.values(row)
+		);
+		invalidate('series');
+		return json({ id: result.insertId, ...row }, { status: 201 });
+	} catch (err) {
+		console.error('[API] Errore inserimento serie:', err);
+		return json({ error: 'Errore interno', details: err.message }, { status: 500 });
+	}
 }

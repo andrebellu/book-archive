@@ -1,29 +1,11 @@
-// src/routes/book/[id]/+page.server.js
+import { error } from '@sveltejs/kit';
+import { getAuthors, getBooks } from '$lib/server/queries.js';
 
 export async function load({ params }) {
-  const bookRes = await fetch(`http://192.168.1.50:3006/books/${params.id}`);
-
-  if (!bookRes.ok) {
-    return { book: null, author: null };
-  }
-
-  const book = await bookRes.json();
-
-  let author = null;
-
-  console.log("Fetching author for book:", book.author_id);
-  if (book?.author_id) {
-    const authorRes = await fetch(`http://192.168.1.50:3006/authors/${book.author_id}`);
-    if (authorRes.ok) {
-      author = await authorRes.json();
-    }
-  }
-
-  console.log("Book:", book);
-  console.log("Author:", author);
-
-  return {
-    book,
-    author,
-  };
+	const [books, authors] = await Promise.all([getBooks(), getAuthors()]);
+	const book = books.find((b) => b.id === Number(params.id));
+	if (!book) error(404, 'Libro non trovato');
+	const others = books.filter((b) => b.author_id && b.author_id === book.author_id && b.id !== book.id).slice(0, 6);
+	const shelves = [...new Set(books.map((b) => b.shelf).filter(Boolean))];
+	return { book, authors, others, shelves };
 }

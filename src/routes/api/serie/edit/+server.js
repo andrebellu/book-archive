@@ -1,88 +1,62 @@
 import { json } from '@sveltejs/kit';
-import { pool } from '$lib/server/db.js';
+import { pool, ready } from '$lib/server/db.js';
+import { invalidate } from '$lib/server/cache.js';
+import { pickUpdates } from '$lib/server/util.js';
+import { hasToken, saveEntry } from '$lib/server/anilist.js';
+
+const FIELDS = [
+	'titolo',
+	'cover',
+	'genere',
+	'anno_inizio',
+	'anno_fine',
+	'voto_personale',
+	'stagioni',
+	'stagione_corrente',
+	'episodio_corrente',
+	'totale_stagioni',
+	'episodi_totali',
+	'stato',
+	'tipo',
+	'id_tmdb',
+	'id_anilist'
+];
+const SYNCED = ['stato', 'episodio_corrente', 'voto_personale'];
 
 export async function POST({ request }) {
-    try {
-        const {
-            id,
-            titolo,
-            cover,
-            genere,
-            anno_inizio,
-            anno_fine,
-            voto_personale,
-            stagioni,
-            stagione_corrente,
-            episodio_corrente,
-            totale_stagioni,
-            stato,
-            tipo
-        } = await request.json();
+	await ready();
+	try {
+		const body = await request.json();
+		if (!body.id) return json({ error: 'Manca id' }, { status: 400 });
 
-        if (!id) return json({ error: 'Missing id' }, { status: 400 });
+		const { sets, params } = pickUpdates(body, FIELDS);
+		if (sets.length === 0) return json({ error: 'Nessun campo da aggiornare' }, { status: 400 });
 
-        let updates = [];
-        let params = [];
+		await pool.query(`UPDATE serie_tv SET ${sets.join(', ')} WHERE id = ?`, [...params, body.id]);
+		invalidate('series');
 
-        if (titolo !== undefined) {
-            updates.push('titolo = ?');
-            params.push(titolo);
-        }
-        if (cover !== undefined) {
-            updates.push('cover = ?');
-            params.push(cover);
-        }
-        if (genere !== undefined) {
-            updates.push('genere = ?');
-            params.push(genere);
-        }
-        if (anno_inizio !== undefined) {
-            updates.push('anno_inizio = ?');
-            params.push(anno_inizio);
-        }
-        if (anno_fine !== undefined) {
-            updates.push('anno_fine = ?');
-            params.push(anno_fine);
-        }
-        if (voto_personale !== undefined) {
-            updates.push('voto_personale = ?');
-            params.push(voto_personale);
-        }
-        if (stagioni !== undefined) {
-            updates.push('stagioni = ?');
-            params.push(stagioni);
-        }
-        if (stagione_corrente !== undefined) {
-            updates.push('stagione_corrente = ?');
-            params.push(stagione_corrente);
-        }
-        if (episodio_corrente !== undefined) {
-            updates.push('episodio_corrente = ?');
-            params.push(episodio_corrente);
-        }
-        if (totale_stagioni !== undefined) {
-            updates.push('totale_stagioni = ?');
-            params.push(totale_stagioni);
-        }
-        if (stato !== undefined) {
-            updates.push('stato = ?');
-            params.push(stato);
-        }
-        if (tipo !== undefined) {
-            updates.push('tipo = ?');
-            params.push(tipo);
-        }
-
-        if (updates.length === 0) return json({ error: 'No fields to update' }, { status: 400 });
-
-        params.push(id);
-        const sql = `UPDATE serie_tv SET ${updates.join(', ')} WHERE id = ?`;
-        await pool.query(sql, params);
-
-        return json({ success: true });
-
-    } catch (err) {
-        console.error('[API] Errore update serie:', err);
-        return json({ error: 'Errore update', details: err.message }, { status: 500 });
-    }
+		// Se collegata ad AniList e c'è il token, allinea anche la lista AniList.
+		let anilist = null;
+		if (hasToken() && body.sync !== false && SYNCED.some((f) => body[f] !== undefined)) {
+			const [[s]] = await pool.query('SELECT * FROM serie_tv WHERE id = ?', [body.id]);
+			if (s?.id_anilist) {
+				try {
+					await saveEntry({
+						mediaId: s.id_anilist,
+						stato: s.stato ?? 'da iniziare',
+						progress: s.episodio_corrente ?? 0,
+						voto: s.voto_personale
+					});
+					anilist = 'ok';
+				} catch (err) {
+					console.error('[AniList] sync:', err.message);
+					anilist = err.message;
+				}
+			}
+		}
+		return json({ success: true, anilist });
+	} catch (err) {
+		console.error('[API] Errore update serie:', err);
+		return json({ error: 'Errore update', details: err.message }, { status: 500 });
+	}
 }
