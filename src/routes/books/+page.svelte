@@ -1,6 +1,7 @@
 <script>
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import BookTile from '$lib/components/BookTile.svelte';
 	import Cover from '$lib/components/Cover.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -18,11 +19,15 @@
 	let scaffale = p.get('scaffale') ?? '';
 	let sort = p.get('ordine') ?? 'titolo';
 	let view = p.get('vista') ?? 'griglia';
-	let adding = p.get('nuovo') === '1';
+	let adding = false;
 
 	let mounted = false;
 	// dopo l'idratazione: replaceState prima che il router sia pronto manda in errore SvelteKit
 	onMount(() => setTimeout(() => (mounted = true)));
+	// ?nuovo=1 (link dalla home) apre il dialog, ma non tornando indietro con la cronologia
+	afterNavigate(({ type, to }) => {
+		if (type !== 'popstate' && to?.url.searchParams.get('nuovo') === '1') adding = true;
+	});
 	$: if (mounted)
 		setParams($page.url, { q, stato, genere, editore, scaffale, ordine: sort === 'titolo' ? '' : sort, vista: view === 'griglia' ? '' : view, nuovo: '' });
 
