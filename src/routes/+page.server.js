@@ -1,30 +1,24 @@
-import { pool } from '$lib/server/db';
+import { getBooks, getSeries } from '$lib/server/queries.js';
 
 export async function load() {
-    try {
-        // Fetch books stats
-        const [bookCountResult] = await pool.query('SELECT COUNT(*) as count FROM books');
-        const [lastBookResult] = await pool.query('SELECT * FROM books ORDER BY id DESC LIMIT 1');
+	// Due query in parallelo (e spesso già in cache) invece di quattro in sequenza.
+	const [books, series] = await Promise.all([getBooks(), getSeries()]).catch((err) => {
+		console.error('Home:', err.message);
+		return [[], []];
+	});
 
-        // Fetch series stats
-        const [serieCountResult] = await pool.query('SELECT COUNT(*) as count FROM serie_tv');
-        const [lastSerieResult] = await pool.query('SELECT * FROM serie_tv ORDER BY id DESC LIMIT 1');
-
-        return {
-            bookStats: {
-                count: bookCountResult[0].count,
-                lastAdded: lastBookResult[0] || null
-            },
-            serieStats: {
-                count: serieCountResult[0].count,
-                lastAdded: lastSerieResult[0] || null
-            }
-        };
-    } catch (err) {
-        console.error('Error loading home stats:', err);
-        return {
-            bookStats: { count: 0, lastAdded: null },
-            serieStats: { count: 0, lastAdded: null }
-        };
-    }
+	const byNewest = (a, b) => b.id - a.id;
+	return {
+		counts: {
+			books: books.length,
+			reading: books.filter((b) => b.reading_status === 'reading').length,
+			series: series.filter((s) => s.tipo !== 1).length,
+			anime: series.filter((s) => s.tipo === 1).length,
+			watching: series.filter((s) => s.stato === 'in corso').length
+		},
+		watching: series.filter((s) => s.stato === 'in corso').sort(byNewest).slice(0, 12),
+		reading: books.filter((b) => b.reading_status === 'reading').slice(0, 12),
+		recentSeries: [...series].sort(byNewest).slice(0, 6),
+		recentBooks: [...books].sort(byNewest).slice(0, 6)
+	};
 }

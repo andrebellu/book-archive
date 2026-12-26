@@ -1,26 +1,20 @@
 import { json } from '@sveltejs/kit';
 import { pool } from '$lib/server/db.js';
+import { invalidate } from '$lib/server/cache.js';
+import { nil } from '$lib/server/util.js';
 
-/** @type {import('./$types').RequestHandler} */
 export async function POST({ request }) {
-    try {
-        let { name, surname, pic } = await request.json();
-
-        if (!name) {
-            return json({ error: 'Missing name' }, { status: 400 });
-        }
-
-        if (surname === '' || surname === undefined) surname = null;
-        if (pic === '' || pic === undefined) pic = null;
-
-        const [result] = await pool.query(
-            `INSERT INTO authors (name, surname, pic) VALUES (?, ?, ?)`,
-            [name, surname, pic]
-        );
-
-        return json({ id: result.insertId, name, surname, pic }, { status: 201 });
-    } catch (err) {
-        console.error('[API] Errore inserimento autore:', err);
-        return json({ error: 'Errore interno', details: err.message }, { status: 500 });
-    }
+	try {
+		const b = await request.json();
+		const name = b.name?.trim();
+		if (!name) return json({ error: 'Manca il nome' }, { status: 400 });
+		const surname = nil(b.surname?.trim());
+		const pic = nil(b.pic?.trim());
+		const [result] = await pool.query('INSERT INTO authors (name, surname, pic) VALUES (?, ?, ?)', [name, surname, pic]);
+		invalidate('authors', 'books');
+		return json({ id: result.insertId, name, surname, pic, book_count: 0 }, { status: 201 });
+	} catch (err) {
+		console.error('[API] Errore inserimento autore:', err);
+		return json({ error: 'Errore interno', details: err.message }, { status: 500 });
+	}
 }

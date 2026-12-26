@@ -39,5 +39,6 @@ CREATE TABLE IF NOT EXISTS serie_tv (
   episodio_corrente INT NOT NULL DEFAULT 1,
   episodi_totali INT NOT NULL DEFAULT 0,
   stato VARCHAR(50), -- 'completa' | 'in corso' | 'da iniziare' | 'droppata'
-  id_tmdb INT
+  id_tmdb INT,
+  id_anilist INT NULL -- aggiunta in automatico all'avvio se manca
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
