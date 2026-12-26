@@ -1,5 +1,6 @@
 <script>
   import "../app.css";
+  import NavBar from "$lib/components/NavBar.svelte";
 </script>
 
 <div class="relative min-h-screen w-full overflow-hidden">
@@ -16,7 +17,8 @@
     />
     <div class="absolute inset-0 bg-black/60"></div>
   </div>
-  <main class="relative z-10 flex flex-col min-h-screen w-full">
+  <NavBar />
+  <main class="relative z-10 flex flex-col min-h-screen w-full pb-20 lg:pb-0">
     <slot />
   </main>
 </div>

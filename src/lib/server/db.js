@@ -9,7 +9,12 @@ async function createPool() {
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME,
-        charset: 'utf8mb4'
+        charset: 'utf8mb4',
+        // Il NAS usa l'auth plugin sha256_password/caching_sha2_password (default MySQL 8+),
+        // che richiede di scaricare la chiave pubblica RSA del server. mysql2 lo nega di default
+        // su connessioni non-TLS per evitare MITM; qui va bene perché il traffico passa già
+        // cifrato dentro il tunnel Tailscale.
+        allowPublicKeyRetrieval: true
     };
 
     console.log('[DB] Config:', localConfig);

@@ -34,7 +34,7 @@ export async function load({ fetch, url }) {
 
   const [books, authors, genresResult, publishersResult] = await Promise.all([
     fetchWithFallback(`/api/books?${params.toString()}`, fetch),
-    fetchWithFallback('/authors', fetch),
+    fetchWithFallback('/api/authors', fetch),
     pool.query('SELECT DISTINCT genre FROM books WHERE genre IS NOT NULL AND genre != ""'),
     pool.query('SELECT DISTINCT publisher FROM books WHERE publisher IS NOT NULL AND publisher != ""')
   ]);

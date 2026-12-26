@@ -17,20 +17,24 @@
 </script>
 
 <div
-  class="flex items-center justify-between w-full p-3 bg-base-100 border-l-4 rounded-md shadow-sm hover:shadow-md hover:bg-gray-50 cursor-pointer transition"
+  class="flex items-center justify-between gap-2 w-full p-3 bg-base-100 border-l-4 rounded-md shadow-sm hover:shadow-md hover:bg-gray-50 cursor-pointer transition"
   on:click={handleClick}
 >
-  <div class="flex items-center gap-3">
-    <img src={book.cover} alt="cover" class="h-14 w-10 rounded shadow-md" />
-    <div>
-      <p class="font-semibold">{book.title}</p>
-      <p class="text-sm text-gray-500">{authorName}</p>
+  <div class="flex items-center gap-3 min-w-0">
+    <img
+      src={book.cover}
+      alt="cover"
+      class="h-14 w-10 rounded shadow-md shrink-0"
+    />
+    <div class="min-w-0">
+      <p class="font-semibold truncate">{book.title}</p>
+      <p class="text-sm text-gray-500 truncate">{authorName}</p>
     </div>
   </div>
 
-  <div class="flex gap-2">
+  <div class="flex gap-2 shrink-0">
     <span
-      class="badge badge-outline max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap"
+      class="badge badge-outline hidden sm:inline-flex max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap"
       title={book.genre}
     >
       {book.genre}

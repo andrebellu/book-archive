@@ -77,11 +77,11 @@
 
 <button
   type="button"
-  class={`w-64 h-96 rounded-3xl overflow-hidden cursor-pointer transform transition duration-300 hover:scale-[1.03] relative group backdrop-blur-[6px] ${getStatusClass(book.reading_status)}`}
+  class={`w-full aspect-[2/3] rounded-3xl overflow-hidden cursor-pointer transform transition duration-300 hover:scale-[1.03] relative group backdrop-blur-[6px] ${getStatusClass(book.reading_status)}`}
   style="box-shadow: 0 8px 32px 0 rgba(31,38,135,0.25), 0 1.5px 8px 0 rgba(0,0,0,0.08);"
   on:click={openModal}
 >
-  <div class="relative w-full h-96 flex flex-col justify-end">
+  <div class="relative w-full h-full flex flex-col justify-end">
     {#if book.cover}
       <img
         src={book.cover}
@@ -99,44 +99,44 @@
       class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent z-10"
     ></div>
     <div
-      class="relative z-20 flex flex-col items-center justify-end h-full p-5 text-center"
+      class="relative z-20 flex flex-col items-center justify-end h-full p-3 sm:p-5 text-center"
     >
       <h2
-        class="font-extrabold text-2xl md:text-3xl text-white drop-shadow-lg mb-1 w-full truncate tracking-tight"
+        class="font-extrabold text-base sm:text-2xl md:text-3xl text-white drop-shadow-lg mb-1 w-full truncate tracking-tight"
         style="text-shadow:0 2px 16px #0008,0 1px 0 #fff2;"
       >
         {book.title}
       </h2>
       <p
-        class="text-base text-gray-200 font-medium truncate drop-shadow mb-2 w-full tracking-wide"
+        class="text-xs sm:text-base text-gray-200 font-medium truncate drop-shadow mb-2 w-full tracking-wide"
         style="text-shadow:0 1px 8px #0006;"
       >
         {authorName}
       </p>
-      <div class="flex flex-wrap gap-2 mb-3 justify-center w-full">
+      <div class="flex flex-wrap gap-1.5 sm:gap-2 mb-2 sm:mb-3 justify-center w-full">
         {#if book.genre}
           <span
-            class="px-2 py-1 rounded-full bg-white/30 text-xs font-semibold text-gray-900 shadow border border-white/40 backdrop-blur-[2px] truncate max-w-[100px]"
+            class="px-2 py-0.5 sm:py-1 rounded-full bg-white/30 text-[10px] sm:text-xs font-semibold text-gray-900 shadow border border-white/40 backdrop-blur-[2px] truncate max-w-[100px]"
             >{book.genre}</span
           >
         {/if}
 
         {#if book.shelf}
           <span
-            class="px-2 py-1 rounded-full bg-gradient-to-r from-green-200/60 to-green-400/40 text-xs font-semibold text-green-900 shadow border border-green-200/60 truncate max-w-[100px]"
+            class="hidden sm:inline px-2 py-1 rounded-full bg-gradient-to-r from-green-200/60 to-green-400/40 text-xs font-semibold text-green-900 shadow border border-green-200/60 truncate max-w-[100px]"
             >{book.shelf}</span
           >
         {/if}
 
         {#if book.reading_status === "wishlist"}
           <span
-            class="px-2 py-1 rounded-full bg-gradient-to-r from-green-100/60 to-green-400/40 text-xs font-semibold text-green-900 shadow border border-green-200/60"
+            class="hidden sm:inline px-2 py-1 rounded-full bg-gradient-to-r from-green-100/60 to-green-400/40 text-xs font-semibold text-green-900 shadow border border-green-200/60"
             >Wishlist</span
           >
         {/if}
       </div>
       <p
-        class="text-xs text-gray-100/90 line-clamp-2 drop-shadow w-full font-light"
+        class="hidden sm:block text-xs text-gray-100/90 line-clamp-2 drop-shadow w-full font-light"
         style="text-shadow:0 1px 8px #0006;"
       >
         {book.short_description}

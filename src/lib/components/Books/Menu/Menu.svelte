@@ -39,28 +39,6 @@
   class="flex flex-row justify-between items-center gap-4 flex-wrap p-4 rounded-2xl shadow-lg bg-white/10 backdrop-blur-md border border-white/10 relative z-10 w-full"
 >
   <div class="flex flex-row gap-3 items-center">
-    <!-- Navigation Switch -->
-    <div class="flex bg-black/20 rounded-lg p-1 mr-2 border border-white/5">
-      <a
-        href="/books"
-        class="px-3 py-1 rounded-md text-sm font-semibold transition-colors {mode ===
-        'books'
-          ? 'bg-white/20 text-white shadow-sm'
-          : 'text-white/50 hover:text-white hover:bg-white/5'}"
-      >
-        Libri
-      </a>
-      <a
-        href="/serie"
-        class="px-3 py-1 rounded-md text-sm font-semibold transition-colors {mode ===
-        'series'
-          ? 'bg-white/20 text-white shadow-sm'
-          : 'text-white/50 hover:text-white hover:bg-white/5'}"
-      >
-        Serie
-      </a>
-    </div>
-
     <Search {mode} />
     <Filters {mode} {filters} />
     <button
@@ -72,14 +50,16 @@
       <span class="material-symbols-outlined"> sort_by_alpha </span>
     </button>
   </div>
-  <div class="flex flex-row items-center">
+  <div
+    class="flex flex-row items-center fixed bottom-20 right-4 z-40 lg:static lg:bottom-auto lg:right-auto"
+  >
     {#if mode === "books"}
       <Add />
     {:else}
       <!-- Series Add Button -->
       <a
         href="/serie/add"
-        class="btn btn-circle btn-success flex items-center justify-center"
+        class="btn btn-circle btn-success btn-lg lg:btn-md shadow-xl flex items-center justify-center"
       >
         <span class="material-symbols-outlined">add</span>
       </a>

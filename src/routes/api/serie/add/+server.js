@@ -29,9 +29,9 @@ export async function POST({ request }) {
         console.log('[API] Inserimento serie:', { titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato, id_tmdb });
 
         const [result] = await pool.query(
-            `INSERT INTO serie_tv (titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato]
+            `INSERT INTO serie_tv (titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato, id_tmdb)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [titolo, cover, genere, anno_inizio, anno_fine, voto_personale, tipo, stagioni, stato, id_tmdb]
         );
 
         return json({

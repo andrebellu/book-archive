@@ -1,22 +1,18 @@
-const LOCAL_API = import.meta.env.VITE_API_LOCAL;
-
-async function fetchWithFallback(path) {
+async function fetchWithFallback(path, customFetch = fetch) {
   try {
-    const res = await fetch(`http://${process.env.DB_HOST_LOCAL}:3006${path}`);
+    const res = await customFetch(path);
     if (res.ok) return await res.json();
-    throw new Error('Local fetch failed');
-  } catch {
-    console.log(`${LOCAL_API}${path}`);
-    console.error('Fetch error for', path);
-    console.warn('Local API unreachable');
+    console.warn(`Fetch failed for ${path}: ${res.status}`);
+  } catch (e) {
+    console.warn('API unreachable:', e);
   }
 
   return []; // fallback
-}    
+}
 
-export async function load() {
+export async function load({ fetch }) {
   const [series] = await Promise.all([
-    fetchWithFallback('/serie')
+    fetchWithFallback('/api/serie', fetch)
   ]);
 
   return { series };

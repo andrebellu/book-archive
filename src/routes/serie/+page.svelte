@@ -208,12 +208,12 @@
           >
           <button
             class="btn btn-sm btn-outline btn-info"
-            on:click={() => bulkUpdate("in_corso")}>In Corso 🏃</button
+            on:click={() => bulkUpdate("in corso")}>In Corso 🏃</button
           >
           <button
             title="Marca come Da Iniziare"
             class="btn btn-sm btn-outline"
-            on:click={() => bulkUpdate("da_iniziare")}>Da Iniziare 🕒</button
+            on:click={() => bulkUpdate("da iniziare")}>Da Iniziare 🕒</button
           >
           <button
             title="Elimina Selezionati"

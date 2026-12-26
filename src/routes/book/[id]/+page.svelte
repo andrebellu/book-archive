@@ -6,15 +6,15 @@
 
 {#if book && author}
   <div class="p-4 w-full">
-    <div class="flex flex-row justify-start gap-x-4">
-      <figure class="cover rounded-md w-max aspect-square">
+    <div class="flex flex-col sm:flex-row justify-start items-center sm:items-start gap-4 sm:gap-x-4">
+      <figure class="cover rounded-md w-48 sm:w-max aspect-square shrink-0">
         <img
           src={book.cover}
           alt="Book Cover"
-          class="object-cover rounded-xl h-96"
+          class="object-cover rounded-xl w-full h-auto sm:h-96"
         />
       </figure>
-      <div class="w-full">
+      <div class="w-full text-center sm:text-left">
         <div class="title font-bold text-3xl">{book.title}</div>
         <div class="author">
           <span class="font-bold">Autore:</span>

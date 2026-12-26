@@ -130,22 +130,23 @@
   }
 </script>
 
-<div class="flex items-center relative">
+<div class="flex items-start relative flex-wrap">
   <button
     type="button"
-    class={`btn btn-circle btn-outline ${showFilters ? "btn-active" : ""}`}
+    class={`btn btn-circle btn-outline shrink-0 ${showFilters ? "btn-active" : ""}`}
     aria-label="Mostra filtri"
     on:click={() => (showFilters = !showFilters)}
   >
     <span class="material-symbols-outlined">filter_alt</span>
   </button>
   <div
-    class="overflow-hidden transition-all duration-200"
-    style="max-width: {showFilters ? '1100px' : '0'};"
+    class="overflow-hidden transition-all duration-200 max-w-full {showFilters
+      ? 'max-h-96'
+      : 'max-h-0'}"
   >
     {#if showFilters}
       <div
-        class="flex flex-row gap-x-3 items-center ml-2 px-2"
+        class="flex flex-row flex-wrap gap-x-3 gap-y-2 items-center ml-2 px-2 py-1 max-w-[calc(100vw-5rem)]"
         transition:fly={{ x: -10, duration: 300 }}
       >
         {#if mode === "books"}
@@ -203,7 +204,7 @@
         {/if}
 
         <select
-          class="select select-sm"
+          class="select select-sm w-full sm:w-auto"
           on:change={handleGenreFilter}
           bind:value={selectedGenre}
         >
@@ -215,7 +216,7 @@
 
         {#if mode === "books"}
           <select
-            class="select select-sm"
+            class="select select-sm w-full sm:w-auto"
             on:change={handlePublisherFilter}
             bind:value={selectedPublisher}
           >
